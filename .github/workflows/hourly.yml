@@ -4,7 +4,10 @@ on:
     - cron: '25 * * * *'   # about 10 minutes after Blizzard's hourly snapshot
   workflow_dispatch: {}
 permissions:
-  contents: read
+  contents: write   # to keep the last 15 days of snapshots on the snapshots branch
+concurrency:
+  group: hourly-pull
+  cancel-in-progress: false
 jobs:
   pull:
     runs-on: ubuntu-latest
@@ -23,3 +26,28 @@ jobs:
           path: ${{ steps.fetch.outputs.file }}
           retention-days: 15
           overwrite: true
+      - name: Keep the last 15 days on the snapshots branch
+        env:
+          FILE: ${{ steps.fetch.outputs.file }}
+          STAMP: ${{ steps.fetch.outputs.stamp }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p /tmp/snap
+          if git fetch -q --depth=1 origin snapshots 2>/dev/null; then git archive FETCH_HEAD | tar -x -C /tmp/snap; fi
+          cp "$FILE" /tmp/snap/
+          python3 - <<'PY'
+          import os, re, datetime
+          cut = (datetime.datetime.utcnow() - datetime.timedelta(days=15)).strftime('%Y-%m-%d')
+          for n in os.listdir('/tmp/snap'):
+              m = re.match(r'h\d+_(\d{4}-\d{2}-\d{2})_\d{4}Z\.csv$', n)
+              if m and m.group(1) < cut: os.remove(os.path.join('/tmp/snap', n))
+          PY
+          cd /tmp/snap
+          git init -q -b snapshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Snapshots through $STAMP"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" snapshots
+          echo "snapshots branch now holds $(ls h*_*Z.csv | wc -l) files"
