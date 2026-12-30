@@ -13,7 +13,8 @@ NS = 'dynamic-forever-%s' % REGION
 
 def token():
     cid, sec = os.environ.get('BLIZZARD_CLIENT_ID', '').strip(), os.environ.get('BLIZZARD_CLIENT_SECRET', '').strip()
-    if not cid or not sec: sys.exit('Missing BLIZZARD_CLIENT_ID or BLIZZARD_CLIENT_SECRET in the repo secrets.')
+    missing = [n for n, v in (('BLIZZARD_CLIENT_ID', cid), ('BLIZZARD_CLIENT_SECRET', sec)) if not v]
+    if missing: sys.exit('Missing in the repo secrets: ' + ', '.join(missing) + ' (name must match exactly).')
     req = urllib.request.Request('https://oauth.battle.net/token', data=b'grant_type=client_credentials', method='POST',
                                  headers={'Authorization': 'Basic ' + base64.b64encode(('%s:%s' % (cid, sec)).encode()).decode(),
                                           'Content-Type': 'application/x-www-form-urlencoded'})
