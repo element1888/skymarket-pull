@@ -1,0 +1,25 @@
+name: Hourly auction pull
+on:
+  schedule:
+    - cron: '25 * * * *'   # about 10 minutes after Blizzard's hourly snapshot
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: fetch
+        run: python3 fetch.py
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          HOUSE: '119'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h119-${{ steps.fetch.outputs.stamp }}
+          path: ${{ steps.fetch.outputs.file }}
+          retention-days: 15
+          overwrite: true
