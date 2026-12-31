@@ -1,7 +1,9 @@
 name: Hourly auction pull
 on:
   schedule:
-    - cron: '25 * * * *'   # about 10 minutes after Blizzard's hourly snapshot
+    # GitHub drops some scheduled runs when it's busy, so try four times an hour; a run that finds
+    # Blizzard's snapshot already saved stops without changing anything.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch: {}
 permissions:
   contents: write   # to keep the last 15 days of snapshots on the snapshots branch
@@ -35,6 +37,7 @@ jobs:
           set -e
           mkdir -p /tmp/snap
           if git fetch -q --depth=1 origin snapshots 2>/dev/null; then git archive FETCH_HEAD | tar -x -C /tmp/snap; fi
+          if [ -f "/tmp/snap/$(basename "$FILE")" ]; then echo "already have $(basename "$FILE"); nothing to do"; exit 0; fi
           cp "$FILE" /tmp/snap/
           python3 - <<'PY'
           import os, re, datetime
